@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ШКИЛОГРАД | Minecraft Выживание с Кланами 1.21.11</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Russo+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Montserrat', 'sans-serif'],
+                        header: ['Russo One', 'sans-serif'],
+                    },
+                    colors: {
+                        mcbg: '#030303',
+                        mcpanel: '#0a0a0a',
+                        mcborder: '#1f1f1f',
+                        mcaccent: '#ffb703', // Золотой
+                        mcsec: '#fb8500',    // Оранжевый
+                        mcred: '#e63946',
+                        mcgreen: '#2a9d8f'
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'float-delayed': 'float 6s ease-in-out 3s infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 3s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-15px)' },
+                        },
+                        glow: {
+                            '0%': { boxShadow: '0 0 20px rgba(255, 183, 3, 0.2)' },
+                            '100%': { boxShadow: '0 0 40px rgba(255, 183, 3, 0.6)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            background-color: #030303;
+            color: #e5e5e5;
+            overflow-x: hidden;
+        }
+        
+        /* Сетка на заднем фоне */
+        .bg-grid {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Премиум эффект стекла */
+        .glass-panel {
+            background: rgba(10, 10, 10, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Главная кнопка */
+        .btn-glow {
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .btn-glow::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s ease;
+            z-index: -1;
+        }
+        .btn-glow:hover::before {
+            left: 100%;
+        }
+        .btn-glow:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px -10px rgba(255, 183, 3, 0.5);
+        }
+
+        /* Кастомный скроллбар */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #030303; }
+        ::-webkit-scrollbar-thumb { background: #222; border-radius: 5px; border: 2px solid #030303; }
+        ::-webkit-scrollbar-thumb:hover { background: #ffb703; }
+
+        /* Toast уведомление */
+        #toast {
+            visibility: hidden;
+            opacity: 0;
+            transform: translate(-50%, 50px) scale(0.9);
+            transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            transform: translate(-50%, 0) scale(1);
+        }
+
+        /* Аккордеон контент анимация */
+        .rule-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease-out, padding 0.4s ease-out, opacity 0.4s ease-out;
+            opacity: 0;
+        }
+        .rule-content.open {
+            max-height: 1200px; 
+            opacity: 1;
+            padding-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col font-sans">
+
+    <!-- Сетка и Канвас для летающих частиц -->
+    <div class="bg-grid"></div>
+    <canvas id="particles" class="fixed inset-0 z-0 pointer-events-none opacity-60"></canvas>
+
+    <nav class="fixed w-full top-0 z-50 glass-panel border-b-0 border-white/5">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-24">
+                <div class="flex items-center gap-4 cursor-pointer group" onclick="window.scrollTo(0,0)">
+                    <div class="w-12 h-12 bg-gradient-to-br from-mcaccent to-mcsec rounded-xl flex items-center justify-center rotate-12 group-hover:rotate-0 transition-all duration-300 shadow-[0_0_20px_rgba(255,183,3,0.3)] group-hover:shadow-[0_0_30px_rgba(255,183,3,0.6)]">
+                        <i class="fa-solid fa-cube text-mcbg text-2xl"></i>
+                    </div>
+                    <div class="flex flex-col">
+                        <span class="font-header text-2xl md:text-3xl tracking-widest text-white drop-shadow-md">ШКИЛОГРАД</span>
+                        <span class="text-[10px] text-mcaccent font-bold uppercase tracking-widest -mt-1">Официальный сайт</span>
+                    </div>
+                </div>
+                <div class="hidden lg:block">
+                    <div class="ml-10 flex items-baseline space-x-8">
+                        <a href="#about" class="text-gray-400 hover:text-mcaccent transition-colors px-3 py-2 text-sm font-bold uppercase tracking-widest">О сервере</a>
+                        <a href="#economy" class="text-gray-400 hover:text-mcaccent transition-colors px-3 py-2 text-sm font-bold uppercase tracking-widest">Донат</a>
+                        <a href="#world" class="text-gray-400 hover:text-mcaccent transition-colors px-3 py-2 text-sm font-bold uppercase tracking-widest">Мир</a>
+                        <a href="#rules" class="text-gray-400 hover:text-mcaccent transition-colors px-3 py-2 text-sm font-bold uppercase tracking-widest">Правила</a>
+                        <a href="#faq" class="text-gray-400 hover:text-mcaccent transition-colors px-3 py-2 text-sm font-bold uppercase tracking-widest">FAQ</a>
+                    </div>
+                </div>
+                <div class="lg:hidden flex items-center">
+                    <button id="mobile-menu-btn" class="text-gray-300 hover:text-white focus:outline-none p-2">
+                        <i class="fa-solid fa-bars text-3xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Мобильное меню -->
+        <div id="mobile-menu" class="hidden lg:hidden glass-panel border-t border-white/5 absolute w-full">
+            <div class="px-4 pt-2 pb-6 space-y-2">
+                <a href="#about" class="block hover:bg-white/5 text-gray-300 hover:text-mcaccent px-4 py-4 rounded-xl font-bold uppercase text-center border border-transparent hover:border-white/10 transition-all">О сервере</a>
+                <a href="#economy" class="block hover:bg-white/5 text-gray-300 hover:text-mcaccent px-4 py-4 rounded-xl font-bold uppercase text-center border border-transparent hover:border-white/10 transition-all">Донат</a>
+                <a href="#world" class="block hover:bg-white/5 text-gray-300 hover:text-mcaccent px-4 py-4 rounded-xl font-bold uppercase text-center border border-transparent hover:border-white/10 transition-all">Мир</a>
+                <a href="#rules" class="block hover:bg-white/5 text-gray-300 hover:text-mcaccent px-4 py-4 rounded-xl font-bold uppercase text-center border border-transparent hover:border-white/10 transition-all">Правила</a>
+                <a href="#faq" class="block hover:bg-white/5 text-gray-300 hover:text-mcaccent px-4 py-4 rounded-xl font-bold uppercase text-center border border-transparent hover:border-white/10 transition-all">FAQ</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow relative z-10">
+        <section id="home" class="relative pt-40 pb-24 lg:pt-56 lg:pb-40 flex items-center justify-center min-h-screen">
+            <!-- Фоновые свечения -->
+            <div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+                <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-mcaccent/10 rounded-full blur-[150px]"></div>
+                <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-mcsec/10 rounded-full blur-[150px]"></div>
+            </div>
+            
+            <div class="relative z-10 max-w-6xl mx-auto px-4 text-center">
+                
+                <div class="inline-flex flex-col sm:flex-row items-center gap-3 mb-10 animate-float">
+                    <span class="glass-panel px-6 py-2.5 rounded-full border border-mcgreen/30 text-mcgreen text-sm font-black tracking-widest uppercase shadow-[0_0_20px_rgba(42,157,143,0.2)] flex items-center gap-2">
+                        <span class="relative flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-mcgreen opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-mcgreen"></span>
+                        </span>
+                        Открытие сервера
+                    </span>
+                    <span class="glass-panel px-6 py-2.5 rounded-full border border-white/10 text-gray-300 text-sm font-bold tracking-widest uppercase">
+                        <i class="fa-solid fa-code-branch mr-2 text-mcaccent"></i>Версия 1.21.11
+                    </span>
+                </div>
+                
+                <h1 class="font-header text-6xl md:text-8xl lg:text-[140px] text-white mb-8 leading-none tracking-tight drop-shadow-2xl">
+                    <span class="block text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-500 pb-2">СЕРВЕР</span>
+                    <span class="block text-transparent bg-clip-text bg-gradient-to-r from-mcaccent via-yellow-200 to-mcsec filter drop-shadow-[0_0_30px_rgba(255,183,3,0.4)]">ШКИЛОГРАД</span>
+                </h1>
+                
+                <p class="text-lg md:text-2xl text-gray-400 mb-16 max-w-4xl mx-auto font-medium leading-relaxed">
+                    Выживание, войны кланов, честная экономика и абсолютно адекватная администрация. <br class="hidden md:block">Создай свой клан и захвати этот мир!
+                </p>
+                
+                <div class="flex flex-col items-center justify-center gap-6">
+                    <button onclick="copyIP()" class="btn-glow group bg-gradient-to-b from-mcaccent to-mcsec text-gray-900 font-header tracking-widest py-6 px-12 rounded-2xl text-xl md:text-3xl flex items-center justify-center gap-5 w-full sm:w-auto shadow-[0_0_40px_rgba(255,183,3,0.3)] border-b-4 border-amber-700">
+                        <i class="fa-solid fa-copy text-2xl group-hover:scale-110 transition-transform"></i>
+                        <span>СКОПИРОВАТЬ IP</span>
+                    </button>
+                    <p class="text-sm text-gray-500 font-bold uppercase tracking-widest">Нажми, чтобы скопировать: <span class="text-mcaccent">play.shkilograd.ru</span></p>
+                </div>
+            </div>
+            
+            <a href="#about" class="absolute bottom-12 left-1/2 -translate-x-1/2 text-gray-600 hover:text-mcaccent transition-colors animate-bounce">
+                <i class="fa-solid fa-angles-down text-4xl drop-shadow-lg"></i>
+            </a>
+        </section>
+
+        <section id="about" class="py-32 relative z-10 bg-black/40 border-y border-white/5">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="text-center mb-24">
+                    <h2 class="font-header text-5xl md:text-6xl text-white tracking-wide">ФИШКИ <span class="text-mcaccent">СЕРВЕРА</span></h2>
+                    <p class="text-gray-400 mt-6 text-xl font-medium">Что ждет тебя на нашем новом проекте</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <!-- Фича 1 -->
+                    <div class="glass-panel p-10 rounded-3xl border-t border-white/10 hover:-translate-y-3 transition-transform duration-500 group relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-mcaccent/10 rounded-bl-full -z-10 group-hover:bg-mcaccent/20 transition-colors"></div>
+                        <div class="w-20 h-20 bg-[#151515] rounded-2xl flex items-center justify-center mb-8 border border-white/5 group-hover:border-mcaccent/50 group-hover:shadow-[0_0_30px_rgba(255,183,3,0.3)] transition-all z-10 relative">
+                            <i class="fa-solid fa-shield-halved text-4xl text-mcaccent"></i>
+                        </div>
+                        <h3 class="font-header text-3xl text-white mb-5">Кланы и Войны</h3>
+                        <p class="text-gray-400 leading-relaxed font-medium text-lg">
+                            Создавай альянсы, строй несокрушимые базы и устраивай жестокие рейды на врагов. Полная свобода в дипломатии и ПВП.
+                        </p>
+                    </div>
+                    <!-- Фича 2 -->
+                    <div class="glass-panel p-10 rounded-3xl border-t border-white/10 hover:-translate-y-3 transition-transform duration-500 group relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-mcgreen/10 rounded-bl-full -z-10 group-hover:bg-mcgreen/20 transition-colors"></div>
+                        <div class="w-20 h-20 bg-[#151515] rounded-2xl flex items-center justify-center mb-8 border border-white/5 group-hover:border-mcgreen/50 group-hover:shadow-[0_0_30px_rgba(42,157,143,0.3)] transition-all z-10 relative">
+                            <i class="fa-solid fa-coins text-4xl text-mcgreen"></i>
+                        </div>
+                        <h3 class="font-header text-3xl text-white mb-5">Экономика</h3>
+                        <p class="text-gray-400 leading-relaxed font-medium text-lg">
+                            Никакой раздачи денег. Торгуй ресурсами на аукционе, создавай свои магазины и стань главным монополистом сервера.
+                        </p>
+                    </div>
+                    <!-- Фича 3 -->
+                    <div class="glass-panel p-10 rounded-3xl border-t border-white/10 hover:-translate-y-3 transition-transform duration-500 group relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-mcred/10 rounded-bl-full -z-10 group-hover:bg-mcred/20 transition-colors"></div>
+                        <div class="w-20 h-20 bg-[#151515] rounded-2xl flex items-center justify-center mb-8 border border-white/5 group-hover:border-mcred/50 group-hover:shadow-[0_0_30px_rgba(230,57,70,0.3)] transition-all z-10 relative">
+                            <i class="fa-solid fa-ban text-4xl text-mcred"></i>
+                        </div>
+                        <h3 class="font-header text-3xl text-white mb-5">Античит</h3>
+                        <p class="text-gray-400 leading-relaxed font-medium text-lg">
+                            Жесткий античит и активная модерация. Мы баним за софт без пощады и гарантируем честную игру для каждого.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="economy" class="py-32 relative overflow-hidden">
+            <div class="absolute inset-0 bg-gradient-to-b from-[#100505] to-transparent z-0 pointer-events-none"></div>
+            <div class="max-w-6xl mx-auto px-4 relative z-10 text-center">
+                <div class="inline-block mb-6">
+                    <div class="w-24 h-24 bg-mcred/10 rounded-full flex items-center justify-center mx-auto border border-mcred/30 shadow-[0_0_40px_rgba(230,57,70,0.2)]">
+                        <i class="fa-solid fa-hand-holding-dollar text-5xl text-mcred"></i>
+                    </div>
+                </div>
+                <h2 class="font-header text-4xl md:text-6xl text-white mb-8">❌ ЧЕСТНАЯ ИГРА <span class="text-mcred">БЕЗ P2W</span></h2>
+                
+                <div class="glass-panel p-10 md:p-14 rounded-3xl border border-mcred/20 max-w-4xl mx-auto text-left relative overflow-hidden">
+                    <i class="fa-solid fa-quote-left absolute top-6 right-10 text-8xl text-white/5"></i>
+                    <p class="text-xl md:text-2xl text-gray-300 leading-relaxed font-medium mb-8 relative z-10">
+                        Мы презираем сервера, где за 10 рублей можно купить "Админку", "Креатив" или бесконечные ресурсы. На ШКИЛОГРАДЕ <strong class="text-white">НЕТ</strong> доната, влияющего на игровой процесс. Все игроки находятся в абсолютно равных условиях.
+                    </p>
+                    <div class="bg-black/50 p-6 rounded-2xl border border-white/5 relative z-10 flex flex-col md:flex-row items-center gap-6">
+                        <div class="w-16 h-16 rounded-full bg-mcaccent/20 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-palette text-mcaccent text-2xl"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-white font-bold text-xl mb-2">Только Кастомный Донат</h4>
+                            <p class="text-gray-400 font-medium">Единственное, что вы можете приобрести — это уникальные визуальные вещи: <span class="text-mcaccent">косметические шляпы, кастомные титулы в чате или цветной ник</span>. Это помогает поддерживать оплату хостинга, но не ломает баланс.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="world" class="py-32 relative bg-black/60 border-y border-white/5">
+            <div class="max-w-6xl mx-auto px-4 relative z-10">
+                <div class="flex flex-col lg:flex-row items-center gap-16">
+                    <div class="flex-1 text-center lg:text-left">
+                        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-mcgreen/10 border border-mcgreen/30 text-mcgreen text-sm font-bold mb-6 uppercase tracking-widest">
+                            <i class="fa-solid fa-leaf"></i> Свежая генерация
+                        </div>
+                        <h2 class="font-header text-5xl md:text-6xl text-white mb-8 leading-tight">МИР ВЕРСИИ <br><span class="text-mcgreen drop-shadow-[0_0_20px_rgba(42,157,143,0.4)]">1.21.11</span></h2>
+                        <p class="text-xl text-gray-300 mb-8 leading-relaxed font-medium">
+                            Сервер только открылся! Тебя ждет абсолютно чистая, нетронутая карта со всеми новыми биомами, данжами и блоками из последних обновлений Minecraft.
+                        </p>
+                        <ul class="text-left space-y-4 text-gray-400 font-medium text-lg inline-block">
+                            <li class="flex items-center gap-4"><i class="fa-solid fa-check text-mcgreen"></i> Неразграбленные данжи</li>
+                            <li class="flex items-center gap-4"><i class="fa-solid fa-check text-mcgreen"></i> Свободные места для идеальной базы</li>
+                            <li class="flex items-center gap-4"><i class="fa-solid fa-check text-mcgreen"></i> Экономика создается игроками с нуля</li>
+                        </ul>
+                    </div>
+                    <div class="flex-1 relative w-full aspect-video rounded-3xl overflow-hidden border border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.8)] group">
+                        <!-- Заглушка, имитирующая скриншот мира майнкрафт -->
+                        <div class="absolute inset-0 bg-[url('https://placehold.co/800x450/112211/44aa44?text=Новый+Мир+1.21.11')] bg-cover bg-center transition-transform duration-700 group-hover:scale-105"></div>
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="start" class="py-32 relative">
+            <div class="max-w-6xl mx-auto px-4 relative z-10">
+                <div class="text-center mb-24">
+                    <h2 class="font-header text-5xl md:text-6xl text-white tracking-wide">КАК НАЧАТЬ <span class="text-mcaccent">ИГРАТЬ?</span></h2>
+                    <p class="text-gray-400 mt-6 text-xl font-medium">Всего три простых шага, чтобы окунуться в выживание</p>
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-8 relative">
+                    <div class="hidden lg:block absolute top-1/2 left-[10%] right-[10%] h-1 bg-gradient-to-r from-transparent via-mcaccent/30 to-transparent -translate-y-1/2 z-0"></div>
+
+                    <!-- Шаг 1 -->
+                    <div class="flex-1 relative z-10 flex flex-col items-center text-center group">
+                        <div class="w-28 h-28 rounded-2xl bg-[#111] border-2 border-white/10 flex items-center justify-center shadow-xl mb-8 group-hover:-translate-y-4 group-hover:border-mcaccent group-hover:shadow-[0_0_30px_rgba(255,183,3,0.3)] transition-all duration-300">
+                            <span class="font-header text-5xl text-white">1</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-4">Открой игру</h3>
+                        <p class="text-gray-400 text-lg font-medium px-4">Запусти Minecraft версии<br><strong class="text-white">1.21.11</strong> (Пиратка или Лицензия)</p>
+                    </div>
+
+                    <!-- Шаг 2 -->
+                    <div class="flex-1 relative z-10 flex flex-col items-center text-center group">
+                        <div class="w-28 h-28 rounded-2xl bg-[#111] border-2 border-white/10 flex items-center justify-center shadow-xl mb-8 group-hover:-translate-y-4 group-hover:border-mcaccent group-hover:shadow-[0_0_30px_rgba(255,183,3,0.3)] transition-all duration-300">
+                            <span class="font-header text-5xl text-white">2</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-4">Добавь сервер</h3>
+                        <div class="bg-black/60 border border-mcaccent/30 px-6 py-4 rounded-xl flex items-center gap-4 cursor-pointer hover:bg-white/5 transition-colors shadow-lg" onclick="copyIP()">
+                            <code class="text-mcaccent font-bold text-xl tracking-wider">play.shkilograd.ru</code>
+                            <i class="fa-regular fa-copy text-gray-400 text-xl"></i>
+                        </div>
+                    </div>
+
+                    <!-- Шаг 3 -->
+                    <div class="flex-1 relative z-10 flex flex-col items-center text-center group">
+                        <div class="w-28 h-28 rounded-2xl bg-gradient-to-br from-mcaccent to-mcsec border-2 border-transparent flex items-center justify-center shadow-[0_0_30px_rgba(255,183,3,0.4)] mb-8 group-hover:-translate-y-4 group-hover:shadow-[0_0_50px_rgba(255,183,3,0.6)] transition-all duration-300">
+                            <span class="font-header text-4xl text-gray-900"><i class="fa-solid fa-sword"></i></span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-4">Врывайся!</h3>
+                        <p class="text-gray-400 text-lg font-medium px-4">Регистрируйся, добывай ресурсы, создавай клан и строй базу.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="rules" class="py-32 relative bg-black/40 border-y border-white/5">
+            <div class="max-w-5xl mx-auto px-4 relative z-10">
+                <div class="text-center mb-20">
+                    <h2 class="font-header text-5xl md:text-6xl text-white mb-8 tracking-wide drop-shadow-[0_0_15px_rgba(255,255,255,0.1)]">📜 ПРАВИЛА <span class="text-mcaccent">СЕРВЕРА</span></h2>
+                    <div class="glass-panel inline-flex flex-col md:flex-row items-center gap-5 px-8 py-5 rounded-2xl border border-mcaccent/30 shadow-[0_0_30px_rgba(255,183,3,0.15)]">
+                        <i class="fa-solid fa-bullhorn text-mcaccent text-4xl animate-pulse-slow"></i> 
+                        <div class="text-left">
+                            <strong class="text-white text-xl block tracking-wide mb-1">ЗАМЕТИЛ НАРУШЕНИЯ?</strong>
+                            <span class="text-gray-400 text-base">Пиши на сервере команду: <code class="bg-black/60 text-mcaccent px-3 py-1.5 rounded-lg font-mono ml-1 border border-white/10">/report [Ник] [Причина]</code></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-panel rounded-[2rem] overflow-hidden shadow-2xl border border-white/10">
+                    
+                    <!-- Часть 1 -->
+                    <div class="p-10 bg-gradient-to-r from-mcpanel to-mcbg border-b border-white/5 relative overflow-hidden">
+                        <div class="absolute -right-10 -top-10 text-mcaccent/5 text-9xl font-header"><i class="fa-solid fa-users"></i></div>
+                        <h3 class="font-header text-3xl text-white flex items-center gap-4 relative z-10">
+                            <div class="w-14 h-14 bg-mcaccent/20 rounded-xl flex items-center justify-center text-mcaccent border border-mcaccent/20">
+                                <i class="fa-solid fa-user-shield text-2xl"></i>
+                            </div>
+                            ЧАСТЬ 1. ДЛЯ ИГРОКОВ
+                        </h3>
+                    </div>
+
+                    <div class="divide-y divide-white/5 bg-[#0a0a0a]">
+                        <!-- Правило 1 -->
+                        <div class="rule-item">
+                            <button class="rule-btn w-full text-left px-10 py-6 font-bold text-gray-200 hover:bg-white/5 transition-colors flex justify-between items-center focus:outline-none">
+                                <span class="text-xl tracking-wide">1. Игровой процесс и софт</span>
+                                <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center shrink-0 border border-white/10">
+                                    <i class="fa-solid fa-plus text-mcaccent transition-transform duration-300 icon"></i>
+                                </div>
+                            </button>
+                            <div class="rule-content px-10 text-gray-400 text-lg space-y-5">
+                                <div class="bg-black/40 p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">1.1. Читы и софт.</strong> 
+                                    Использование чит-клиентов (X-Ray, KillAura), прозрачных текстур или макросов для автоматизации.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/10 px-4 py-2 rounded-xl text-base"><i class="fa-solid fa-gavel"></i> Наказание: Бан навсегда.</span>
+                                </div>
+                                <div class="bg-black/40 p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">1.2. Дюпы и баги.</strong> 
+                                    Использование багов для размножения вещей или обхода механик.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/10 px-4 py-2 rounded-xl text-base"><i class="fa-solid fa-gavel"></i> Наказание: Бан навсегда + вайп имущества.</span>
+                                </div>
+                                <div class="bg-black/40 p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">1.3. Нагрузка на сервер.</strong> 
+                                    Постройка лаг-машин, гигантских ферм на одном чанке, ломающих ТПС.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/10 px-4 py-2 rounded-xl text-base"><i class="fa-solid fa-gavel"></i> Наказание: Снос без возврата + Бан 3 дня.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Правило 2 -->
+                        <div class="rule-item">
+                            <button class="rule-btn w-full text-left px-10 py-6 font-bold text-gray-200 hover:bg-white/5 transition-colors flex justify-between items-center focus:outline-none">
+                                <span class="text-xl tracking-wide">2. Кланы, рейды и постройки</span>
+                                <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center shrink-0 border border-white/10">
+                                    <i class="fa-solid fa-plus text-mcaccent transition-transform duration-300 icon"></i>
+                                </div>
+                            </button>
+                            <div class="rule-content px-10 text-gray-400 text-lg space-y-5">
+                                <div class="bg-black/40 p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">2.1. Война и рейды.</strong> 
+                                    Гриферство незаприваченных баз, взрывы, убийства ради лута.<br>
+                                    <span class="text-mcgreen mt-4 inline-flex items-center gap-2 font-bold bg-mcgreen/10 px-4 py-2 rounded-xl text-base"><i class="fa-solid fa-check"></i> Наказание отсутствует. Это выживание!</span>
+                                </div>
+                                <div class="bg-black/40 p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">2.2. Блокировка приватов.</strong> 
+                                    Залитие чужих регионов лавой/водой или застройка обсидианом впритык.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/10 px-4 py-2 rounded-xl text-base"><i class="fa-solid fa-gavel"></i> Наказание: Очистка + Бан на 3 дня.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Правило 3 -->
+                        <div class="rule-item">
+                            <button class="rule-btn w-full text-left px-10 py-6 font-bold text-gray-200 hover:bg-white/5 transition-colors flex justify-between items-center focus:outline-none">
+                                <span class="text-xl tracking-wide">3. Общение и чат</span>
+                                <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center shrink-0 border border-white/10">
+                                    <i class="fa-solid fa-plus text-mcaccent transition-transform duration-300 icon"></i>
+                                </div>
+                            </button>
+                            <div class="rule-content px-10 text-gray-400 text-lg space-y-5">
+                                <div class="bg-black/40 p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">3.1. Спам и капс.</strong> 
+                                    Флуд сообщениями, злоупотребление заглавными буквами.<br>
+                                    <span class="text-mcsec mt-4 inline-flex items-center gap-2 font-bold bg-mcsec/10 px-4 py-2 rounded-xl text-base"><i class="fa-solid fa-comment-slash"></i> Наказание: Мут 30-60 минут.</span>
+                                </div>
+                                <div class="bg-black/40 p-6 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">3.2. Токсичность.</strong> 
+                                    Жесткие оскорбления, расизм, оск. родных (наказуемо максимально жестко).<br>
+                                    <span class="text-mcsec mt-4 inline-flex items-center gap-2 font-bold bg-mcsec/10 px-4 py-2 rounded-xl text-base"><i class="fa-solid fa-comment-slash"></i> Наказание: Мут 6 часов (оск. родных - Бан 7 дней).</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Часть 2 Админы -->
+                    <div class="p-10 bg-gradient-to-r from-[#2a0808] to-mcbg border-y border-mcred/30 mt-2 relative overflow-hidden">
+                        <div class="absolute -right-10 -top-10 text-mcred/5 text-9xl font-header"><i class="fa-solid fa-crown"></i></div>
+                        <h3 class="font-header text-3xl text-mcred flex items-center gap-4 relative z-10 drop-shadow-[0_0_15px_rgba(230,57,70,0.3)]">
+                            <div class="w-14 h-14 bg-mcred/20 rounded-xl flex items-center justify-center text-mcred shadow-[0_0_20px_rgba(230,57,70,0.4)] border border-mcred/30">
+                                <i class="fa-solid fa-skull text-2xl"></i>
+                            </div>
+                            ЧАСТЬ 2. ДЛЯ АДМИНИСТРАЦИИ
+                        </h3>
+                        <p class="text-base text-red-200/70 mt-4 relative z-10 font-medium max-w-3xl leading-relaxed">Закон един для всех. У нас нет "блатных". Заметил, что админ нарушает правила, выдает вещи или абузит права? Пиши Основателю в Telegram с доказательствами!</p>
+                    </div>
+
+                    <div class="divide-y divide-mcred/10 bg-[#0d0404]">
+                        <!-- Админ правило 1 -->
+                        <div class="rule-item">
+                            <button class="rule-btn w-full text-left px-10 py-6 font-bold text-red-200 hover:bg-mcred/10 transition-colors flex justify-between items-center focus:outline-none">
+                                <span class="text-xl tracking-wide">1. Превышение полномочий</span>
+                                <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center shrink-0 border border-mcred/20">
+                                    <i class="fa-solid fa-plus text-mcred transition-transform duration-300 icon"></i>
+                                </div>
+                            </button>
+                            <div class="rule-content px-10 text-red-300/80 text-lg space-y-5">
+                                <div class="bg-black/50 p-6 rounded-2xl border border-mcred/20 hover:border-mcred/40 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">1.1. Абьюз и слежка.</strong> 
+                                    Слежка за игроками через /vanish ради убийства, кражи или помощи друзьям в ПВП. Взлом экономики через консоль.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/20 px-4 py-2 rounded-xl text-base">Наказание: Снятие + Бан навсегда.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Админ правило 2 (НОВОЕ) -->
+                        <div class="rule-item">
+                            <button class="rule-btn w-full text-left px-10 py-6 font-bold text-red-200 hover:bg-mcred/10 transition-colors flex justify-between items-center focus:outline-none">
+                                <span class="text-xl tracking-wide">2. Проверки на читы и наказания</span>
+                                <div class="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center shrink-0 border border-mcred/20">
+                                    <i class="fa-solid fa-plus text-mcred transition-transform duration-300 icon"></i>
+                                </div>
+                            </button>
+                            <div class="rule-content px-10 text-red-300/80 text-lg space-y-5">
+                                <div class="bg-black/50 p-6 rounded-2xl border border-mcred/20 hover:border-mcred/40 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">2.1. Вызов на проверку.</strong> 
+                                    Модератор обязан иметь веские подозрения для вызова на проверку. Запрещено вызывать "наугад", личных врагов или ради шутки.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/20 px-4 py-2 rounded-xl text-base">Наказание: Выговор.</span>
+                                </div>
+                                <div class="bg-black/50 p-6 rounded-2xl border border-mcred/20 hover:border-mcred/40 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">2.2. Время на Discord.</strong> 
+                                    Модератор обязан дать игроку минимум 3 минуты на предоставление логина Discord. Банить моментально за отказ/выход, если прошло меньше 3 минут — строго запрещено.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/20 px-4 py-2 rounded-xl text-base">Наказание: Выговор + Разбан игрока.</span>
+                                </div>
+                                <div class="bg-black/50 p-6 rounded-2xl border border-mcred/20 hover:border-mcred/40 transition-colors">
+                                    <strong class="text-white text-xl block mb-2">2.3. Баны без доказательств.</strong> 
+                                    Выдача банов без видео/скринов нарушения.<br>
+                                    <span class="text-mcred mt-4 inline-flex items-center gap-2 font-bold bg-mcred/20 px-4 py-2 rounded-xl text-base">Наказание: Строгий выговор (3 выговора = Снятие).</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="faq" class="py-32 relative">
+            <div class="max-w-4xl mx-auto px-4 relative z-10">
+                <div class="text-center mb-20">
+                    <h2 class="font-header text-5xl md:text-6xl text-white tracking-wide">ЧАСТЫЕ <span class="text-mcaccent">ВОПРОСЫ</span></h2>
+                    <p class="text-gray-400 mt-6 text-xl font-medium">Всё, что нужно знать перед тем, как зайти на сервер</p>
+                </div>
+
+                <div class="space-y-6">
+                    <!-- Вопрос 1 -->
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-white/5 hover:border-white/10 transition-colors">
+                        <button class="rule-btn w-full text-left px-8 py-6 font-bold text-white flex justify-between items-center focus:outline-none">
+                            <span class="text-xl">🚀 Когда открытие сервера?</span>
+                            <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center shrink-0 border border-white/10">
+                                <i class="fa-solid fa-chevron-down text-gray-400 transition-transform duration-300 icon"></i>
+                            </div>
+                        </button>
+                        <div class="rule-content px-8 text-gray-400 text-lg leading-relaxed">
+                            Сервер только открылся! Карта свежая, экономика не сломана. Самое время залетать, создавать клан и занимать места в топе.
+                        </div>
+                    </div>
+
+                    <!-- Вопрос 2 -->
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-white/5 hover:border-white/10 transition-colors">
+                        <button class="rule-btn w-full text-left px-8 py-6 font-bold text-white flex justify-between items-center focus:outline-none">
+                            <span class="text-xl">💰 Донат ломает игру? Есть ли "Админки"?</span>
+                            <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center shrink-0 border border-white/10">
+                                <i class="fa-solid fa-chevron-down text-gray-400 transition-transform duration-300 icon"></i>
+                            </div>
+                        </button>
+                        <div class="rule-content px-8 text-gray-400 text-lg leading-relaxed">
+                            Нет. У нас <strong class="text-white">вообще нет доната</strong>, влияющего на игру. Никаких креативов за 10 рублей, кит-стартов с алмазами или платных разбанов. Все игроки выживают честно.
+                        </div>
+                    </div>
+
+                    <!-- Вопрос 3 -->
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-white/5 hover:border-white/10 transition-colors">
+                        <button class="rule-btn w-full text-left px-8 py-6 font-bold text-white flex justify-between items-center focus:outline-none">
+                            <span class="text-xl">🎨 Как получить кастомный донат?</span>
+                            <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center shrink-0 border border-white/10">
+                                <i class="fa-solid fa-chevron-down text-gray-400 transition-transform duration-300 icon"></i>
+                            </div>
+                        </button>
+                        <div class="rule-content px-8 text-gray-400 text-lg leading-relaxed">
+                            Если хочешь поддержать проект, ты можешь заказать уникальную визуальную вещь (кастомную шляпу, модельку оружия, титул или цветной ник). Для заказа пиши Основателю в Telegram: <a href="https://t.me/Pirohenki" class="text-blue-400 hover:text-blue-300 underline">@Pirohenki</a>.
+                        </div>
+                    </div>
+
+                    <!-- Вопрос 4 -->
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-white/5 hover:border-white/10 transition-colors">
+                        <button class="rule-btn w-full text-left px-8 py-6 font-bold text-white flex justify-between items-center focus:outline-none">
+                            <span class="text-xl">🔌 Какие плагины стоят на сервере?</span>
+                            <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center shrink-0 border border-white/10">
+                                <i class="fa-solid fa-chevron-down text-gray-400 transition-transform duration-300 icon"></i>
+                            </div>
+                        </button>
+                        <div class="rule-content px-8 text-gray-400 text-lg leading-relaxed">
+                            Только самое необходимое для комфортной игры с кланами: система приватов, создание кланов, безопасный аукцион для торговли и мощный античит. Никакого мусора, который ломает ванильную атмосферу версии 1.21.11.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-[#020202] border-t border-white/10 py-16 mt-auto relative overflow-hidden">
+        <div class="absolute bottom-0 right-0 w-96 h-96 bg-mcaccent/5 rounded-full blur-[150px] pointer-events-none"></div>
+        <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-10 relative z-10">
+            <div class="flex flex-col items-center md:items-start gap-3">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-cube text-mcaccent text-3xl"></i>
+                    <span class="font-header text-2xl text-white tracking-widest">ШКИЛОГРАД</span>
+                </div>
+                <span class="text-gray-500 text-base font-medium">Новый сезон 1.21.11 &copy; 2026</span>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row items-center gap-6">
+                <span class="text-gray-400 text-sm font-bold uppercase tracking-widest">Связь с Основателем:</span>
+                <!-- Ссылка на Телеграм -->
+                <a href="https://t.me/Pirohenki" target="_blank" class="flex items-center gap-3 group cursor-pointer glass-panel px-6 py-3 rounded-2xl border border-blue-500/20 hover:border-blue-500/50 transition-colors">
+                    <div class="w-10 h-10 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
+                        <i class="fa-brands fa-telegram text-2xl"></i>
+                    </div>
+                    <span class="text-blue-400 font-bold text-lg group-hover:text-blue-300 transition-colors">@Pirohenki</span>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Плашка уведомления (Toast) -->
+    <div id="toast" class="fixed bottom-10 left-1/2 glass-panel border-b-4 border-mcaccent text-white px-8 py-5 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] flex items-center gap-5 z-50">
+        <div class="w-12 h-12 bg-mcgreen/20 rounded-full flex items-center justify-center border border-mcgreen/30">
+            <i class="fa-solid fa-check text-mcgreen text-2xl"></i>
+        </div>
+        <div>
+            <span class="font-bold block text-xl mb-1">IP успешно скопирован!</span>
+            <span class="text-gray-400 text-base">Ждем тебя на сервере, удачной игры.</span>
+        </div>
+    </div>
+
+    <script>
+        // Функция копирования IP
+        function copyIP() {
+            const ip = "play.shkilograd.ru"; // Реальный IP сервера
+            
+            const tempInput = document.createElement("input");
+            tempInput.value = ip;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempInput);
+
+            const toast = document.getElementById("toast");
+            toast.classList.add("show");
+            
+            setTimeout(() => {
+                toast.classList.remove("show");
+            }, 4000); 
+        }
+
+        // Логика аккордеонов (правила и FAQ)
+        document.querySelectorAll('.rule-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                const content = button.nextElementSibling;
+                const icon = button.querySelector('.icon');
+                
+                content.classList.toggle('open');
+                
+                if (content.classList.contains('open')) {
+                    if(icon.classList.contains('fa-plus')) {
+                        icon.classList.remove('fa-plus');
+                        icon.classList.add('fa-minus');
+                    } else {
+                        icon.style.transform = 'rotate(180deg)';
+                    }
+                } else {
+                    if(icon.classList.contains('fa-minus')) {
+                        icon.classList.remove('fa-minus');
+                        icon.classList.add('fa-plus');
+                    } else {
+                        icon.style.transform = 'rotate(0deg)';
+                    }
+                }
+            });
+        });
+
+        // Мобильное меню
+        const btn = document.getElementById('mobile-menu-btn');
+        const menu = document.getElementById('mobile-menu');
+        const menuIcon = btn.querySelector('i');
+
+        btn.addEventListener('click', () => {
+            menu.classList.toggle('hidden');
+            if(menu.classList.contains('hidden')) {
+                menuIcon.classList.replace('fa-xmark', 'fa-bars');
+            } else {
+                menuIcon.classList.replace('fa-bars', 'fa-xmark');
+            }
+        });
+
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                menu.classList.add('hidden');
+                if(menuIcon.classList.contains('fa-xmark')){
+                    menuIcon.classList.replace('fa-xmark', 'fa-bars');
+                }
+                document.querySelector(this.getAttribute('href')).scrollIntoView({
+                    behavior: 'smooth'
+                });
+            });
+        });
+
+        // Анимация фона (Золотые искры / Particle System)
+        const canvas = document.getElementById('particles');
+        const ctx = canvas.getContext('2d');
+        
+        let width, height;
+        let particles = [];
+
+        function initCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            particles = [];
+            
+            // Создаем искры
+            const particleCount = Math.floor(window.innerWidth / 15); // Адаптивное кол-во
+            for(let i = 0; i < particleCount; i++) {
+                particles.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    radius: Math.random() * 2 + 0.5,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: Math.random() * -1 - 0.2,
+                    alpha: Math.random() * 0.5 + 0.1
+                });
+            }
+        }
+
+        function drawParticles() {
+            ctx.clearRect(0, 0, width, height);
+            
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                
+                // Возврат искры вниз при выходе за экран
+                if(p.y < -10) {
+                    p.y = height + 10;
+                    p.x = Math.random() * width;
+                }
+                if(p.x < 0 || p.x > width) p.vx *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 183, 3, ${p.alpha})`; // Золотой цвет mcaccent
+                ctx.fill();
+            });
+            
+            requestAnimationFrame(drawParticles);
+        }
+
+        window.addEventListener('resize', initCanvas);
+        initCanvas();
+        drawParticles();
+    </script>
+</body>
+</html>
